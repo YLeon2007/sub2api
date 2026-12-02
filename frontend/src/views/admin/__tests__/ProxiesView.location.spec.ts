@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import en from '@/i18n/locales/en'
 import ru from '@/i18n/locales/ru'
 import zh from '@/i18n/locales/zh'
+import type { Proxy, ProxyQualityCheckItem } from '@/types'
 import ProxiesView from '../ProxiesView.vue'
 
 const { list, getAllWithCount, testProxy, checkProxyQuality, showError, showSuccess } = vi.hoisted(() => ({
@@ -31,6 +32,7 @@ const mountView = () => shallowMount(ProxiesView, {
         props: ['data'],
         template: `<div v-for="row in data" :key="row.id">
           <div :data-location="row.id"><slot name="cell-location" :row="row" /></div>
+          <div :data-latency="row.id"><slot name="cell-latency" :row="row" /></div>
           <div :data-actions="row.id"><slot name="cell-actions" :row="row" /></div>
         </div>`
       },
@@ -49,7 +51,7 @@ const clickAction = async (id: number, key: 'testConnection' | 'qualityCheck') =
   await flushPromises()
 }
 
-const giveRows = (rows: Array<Partial<typeof legacySK> & { id: number }>) => {
+const giveRows = (rows: Array<Partial<Proxy> & { id: number }>) => {
   list.mockResolvedValue({
     items: rows.map(row => ({ name: `fixture-${row.id}`, protocol: 'http', host: '192.0.2.90', port: 8080, status: 'active', ...row })),
     total: rows.length, pages: 1
@@ -126,7 +128,9 @@ describe('proxy location display', () => {
   })
 
   it('localizes new test results and keeps success notifications and EN/ZH rendering', async () => {
-    testProxy.mockResolvedValue(newResult)
+    testProxy.mockResolvedValueOnce(newResult).mockResolvedValueOnce({
+      ...newResult, country: 'Германия', country_code: 'DE', city: 'Берлин'
+    })
     wrapper = mountView()
     await flushPromises()
     await clickAction(2, 'testConnection')
@@ -135,12 +139,16 @@ describe('proxy location display', () => {
     expect(location(2).get('.font-mono').text()).toBe(newResult.ip_address)
     expect(showSuccess).toHaveBeenCalledWith(i18n.global.t('admin.proxies.proxyWorkingWithLatency', { latency: 42 }))
     expect(showError).not.toHaveBeenCalled()
+    await clickAction(1, 'testConnection')
+    expect(locationLabel(1)).toBe('Германия · Берлин')
     i18n.global.locale.value = 'en'
     await nextTick()
     expect(locationLabel(2)).toBe('United States · New York')
+    expect(locationLabel(1)).toBe('Германия · Берлин') // last provider name, without a new probe
     i18n.global.locale.value = 'zh'
     await nextTick()
     expect(locationLabel(2)).toBe('美国 · 纽约市')
+    expect(testProxy).toHaveBeenCalledTimes(2)
   })
 
   it('localizes a quality report and its table update without changing the exit IP or toast', async () => {
@@ -162,5 +170,119 @@ describe('proxy location display', () => {
     expect(location(1).get('img').attributes('src')).toMatch(/\/flags\/4x3\/us\.svg$/)
     expect(showSuccess).toHaveBeenCalledWith('Проверка качества завершена: оценка 100 (A)')
     expect(showError).not.toHaveBeenCalled()
+  })
+
+  it('translates a cached quality tooltip only on display, preserving noncanonical text', async () => {
+    const summary = '通过 2 项，告警 1 项，失败 0 项，挑战 1 项'
+    const custom = `${summary}（自定义）`
+    giveRows([
+      { id: 1, latency_status: 'failed', latency_message: summary, quality_checked: 1700000000, quality_status: 'challenge', quality_grade: 'C', quality_score: 60, quality_summary: summary },
+      { id: 2, latency_status: 'failed', latency_message: summary, quality_checked: 1700000000, quality_summary: custom }
+    ])
+    wrapper = mountView()
+    await flushPromises()
+    const titles = (id: number) => wrapper.get(`[data-latency="${id}"]`).findAll('[title]').map(node => node.attributes('title'))
+    const translated = 'Пройдено: 2, предупреждений: 1, ошибок: 0, проверок доступа: 1'
+    expect(titles(2)).toEqual([summary, custom])
+    expect(titles(1)).toEqual([translated, translated])
+    expect(wrapper.get('[data-latency="1"]').text()).toContain('C/60')
+    for (const locale of ['en', 'zh'] as const) {
+      i18n.global.locale.value = locale
+      await nextTick()
+      expect(titles(1)).toEqual([summary, summary])
+      expect(titles(2)).toEqual([summary, custom])
+    }
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(testProxy).not.toHaveBeenCalled()
+    expect(checkProxyQuality).not.toHaveBeenCalled()
+  })
+
+  const item = (target: string, status: ProxyQualityCheckItem['status'], message: string, fields: Partial<ProxyQualityCheckItem> = {}) =>
+    ({ target, status, message, ...fields })
+
+  // Producer formats from CheckProxyQuality / runProxyQualityTarget in admin_proxy.go.
+  it.each([
+    {
+      counts: [2, 1, 1, 1], summary: '通过 2 项，告警 1 项，失败 1 项，挑战 1 项',
+      items: [
+        item('base_connectivity', 'pass', '代理出口连通正常'),
+        item('openai', 'pass', 'HTTP 401（目标可达）', { http_status: 401, latency_ms: 42 }),
+        item('anthropic', 'fail', '请求失败: 上游诊断  429'),
+        item('gemini', 'warn', '目标返回 429，可能存在频控', { http_status: 429 }),
+        item('grok', 'challenge', '命中 Cloudflare challenge', { http_status: 403, cf_ray: 'fixture-ray' })
+      ],
+      messages: [
+        'Прокси доступен', 'HTTP 401 (цель доступна)', 'Запрос не выполнен: 上游诊断  429',
+        'Цель вернула HTTP 429: возможно, действует ограничение частоты запросов', 'Cloudflare запросил проверку доступа'
+      ]
+    },
+    {
+      counts: [2, 0, 3, 0], summary: '通过 2 项，告警 0 项，失败 3 项，挑战 0 项',
+      items: [
+        item('base_connectivity', 'pass', '代理出口连通正常'),
+        item('openai', 'fail', '构建请求失败: fixture %7Babc%7D'),
+        item('anthropic', 'fail', '读取响应失败: unexpected EOF', { http_status: 200 }),
+        item('gemini', 'pass', 'HTTP 200', { http_status: 200 }),
+        item('grok', 'fail', '非预期状态码: 503', { http_status: 503 })
+      ],
+      messages: [
+        'Прокси доступен', 'Не удалось создать запрос: fixture %7Babc%7D', 'Не удалось прочитать ответ: unexpected EOF',
+        'HTTP 200', 'Неожиданный код состояния: 503'
+      ]
+    },
+    {
+      counts: [0, 0, 1, 0], summary: '通过 0 项，告警 0 项，失败 1 项，挑战 0 项',
+      items: [item('base_connectivity', 'fail', '代理探测服务未配置')], messages: ['Служба проверки прокси не настроена']
+    },
+    {
+      counts: [1, 0, 1, 0], summary: '通过 1 项，告警 0 项，失败 1 项，挑战 0 项',
+      items: [item('base_connectivity', 'pass', '代理出口连通正常'), item('http_client', 'fail', '创建检测客户端失败: fixture 42')],
+      messages: ['Прокси доступен', 'Не удалось создать клиент проверки: fixture 42']
+    },
+    {
+      counts: [0, 0, 2, 0], summary: '自定义摘要 42',
+      items: [item('base_connectivity', 'fail', '请求失败: диагностика провайдера'), item('fixture-extension', 'fail', '请求失败: 自定义')],
+      messages: ['请求失败: диагностика провайдера', '请求失败: 自定义']
+    }
+  ])('renders the original report fields with RU-only display copy ($summary)', async ({ counts, summary, items, messages }) => {
+    const [passed, warn, failed, challenge] = counts
+    const expectedSummary = summary.startsWith('通过')
+      ? `Пройдено: ${passed}, предупреждений: ${warn}, ошибок: ${failed}, проверок доступа: ${challenge}`
+      : summary
+    const result = Object.freeze({
+      proxy_id: 1, score: 60, grade: 'C', summary, checked_at: 1700000000,
+      passed_count: passed, warn_count: warn, failed_count: failed, challenge_count: challenge,
+      items: Object.freeze(items.map(entry => Object.freeze(entry)))
+    })
+    checkProxyQuality.mockResolvedValue(result)
+    wrapper = mountView()
+    await flushPromises()
+    await clickAction(1, 'qualityCheck')
+    const dialog = () => wrapper.get(`section[aria-label="${i18n.global.t('admin.proxies.qualityReportTitle')}"]`)
+    const titles = () => wrapper.get('[data-latency="1"]').findAll('[title]').map(node => node.attributes('title'))
+    const failedBase = items.find(entry => entry.target === 'base_connectivity')?.status === 'fail'
+    const tableTitles = (value: string) => failedBase ? [value, value] : [value]
+    const renderedRows = () => dialog().findAll('tbody tr')
+    const renderedMessages = () => renderedRows().map(row => row.get('td:last-child span').element.textContent)
+    expect(renderedMessages()).toEqual(messages)
+    expect(titles()).toEqual(tableTitles(expectedSummary))
+    expect(dialog().text()).toContain(expectedSummary)
+    for (const [index, entry] of items.entries()) {
+      const cells = renderedRows()[index].findAll('td')
+      const statusLabel = { pass: 'Pass', warn: 'Warn', fail: 'Fail', challenge: 'Challenge' }[entry.status]
+      expect(cells[1].text()).toBe(i18n.global.t(`admin.proxies.qualityStatus${statusLabel}`))
+      expect(cells[2].text()).toBe(String(entry.http_status ?? '-'))
+      expect(cells[3].text()).toBe(entry.latency_ms === undefined ? '-' : `${entry.latency_ms}ms`)
+      if (entry.cf_ray) expect(cells[4].text()).toContain(`(cf-ray: ${entry.cf_ray})`)
+    }
+    for (const locale of ['en', 'zh'] as const) {
+      i18n.global.locale.value = locale
+      await nextTick()
+      expect(renderedMessages()).toEqual(items.map(entry => entry.message))
+      expect(titles()).toEqual(tableTitles(summary))
+      expect(dialog().text()).toContain(summary)
+    }
+    expect(testProxy).not.toHaveBeenCalled()
+    expect(checkProxyQuality).toHaveBeenCalledTimes(1)
   })
 })

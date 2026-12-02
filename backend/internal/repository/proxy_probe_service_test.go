@@ -56,22 +56,23 @@ func (s *ProxyProbeServiceSuite) TestProbeProxy_Success_IPAPI() {
 		requests <- r.Method + " " + r.URL.RequestURI()
 		if strings.Contains(r.RequestURI, "ip-api.com") {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"status":"success","query":"192.0.2.10","city":"Bratislava","regionName":"Bratislava Region","country":"Slovakia","countryCode":"SK"}`)
+			_, _ = io.WriteString(w, `{"status":"success","query":"192.0.2.10","city":"Братислава","regionName":"Братиславский край","country":"Словакия","countryCode":"SK"}`)
 			return
 		}
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 
-	// Exercise default construction; the local HTTP proxy answers without forwarding.
-	info, latencyMs, err := NewProxyExitInfoProber(nil).ProbeProxy(s.ctx, s.proxySrv.URL)
+	// No configured URLs or request language. Disable target DNS validation in
+	// this fixture only: the local HTTP proxy answers without forwarding.
+	info, latencyMs, err := NewProxyExitInfoProber(&config.Config{}).ProbeProxy(s.ctx, s.proxySrv.URL)
 	require.NoError(s.T(), err, "ProbeProxy")
 	require.Len(s.T(), requests, 1)
-	require.Equal(s.T(), "GET /json/?lang=en", <-requests)
+	require.Equal(s.T(), "GET /json/?lang=ru", <-requests)
 	require.GreaterOrEqual(s.T(), latencyMs, int64(0), "unexpected latency")
 	require.Equal(s.T(), "192.0.2.10", info.IP)
-	require.Equal(s.T(), "Bratislava", info.City)
-	require.Equal(s.T(), "Bratislava Region", info.Region)
-	require.Equal(s.T(), "Slovakia", info.Country)
+	require.Equal(s.T(), "Братислава", info.City)
+	require.Equal(s.T(), "Братиславский край", info.Region)
+	require.Equal(s.T(), "Словакия", info.Country)
 	require.Equal(s.T(), "SK", info.CountryCode)
 }
 

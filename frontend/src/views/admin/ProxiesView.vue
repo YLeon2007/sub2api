@@ -225,7 +225,7 @@
               <span
                 v-if="row.latency_status === 'failed'"
                 class="badge badge-danger"
-                :title="row.latency_message || undefined"
+                :title="latencyFailureTitle(row)"
               >
                 {{ t('admin.proxies.latencyFailed') }}
               </span>
@@ -239,7 +239,7 @@
               <div
                 v-if="typeof row.quality_checked === 'number'"
                 class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"
-                :title="row.quality_summary || undefined"
+                :title="localizeProxyQualitySummary(row.quality_summary || '', locale) || undefined"
               >
                 <span>{{ t('admin.proxies.qualityInline', { grade: row.quality_grade || '-', score: row.quality_score ?? '-' }) }}</span>
                 <span class="badge" :class="qualityOverallClass(row.quality_status)">
@@ -864,7 +864,7 @@
                 {{ qualityReportProxy?.name || '-' }}
               </div>
               <div class="mt-1 text-sm text-gray-700 dark:text-gray-200">
-                {{ qualityReport.summary }}
+                {{ localizeProxyQualitySummary(qualityReport.summary, locale) }}
               </div>
             </div>
             <div class="text-right">
@@ -909,7 +909,7 @@
                   {{ typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-' }}
                 </td>
                 <td class="px-3 py-2 text-gray-600 dark:text-gray-300">
-                  <span>{{ item.message || '-' }}</span>
+                  <span>{{ localizeProxyQualityMessage(item, locale) || '-' }}</span>
                   <span v-if="item.cf_ray" class="ml-1 text-xs text-gray-400">(cf-ray: {{ item.cf_ray }})</span>
                 </td>
               </tr>
@@ -1001,9 +1001,16 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { createProxyLocationFormatter } from '@/utils/proxyLocation'
+import { localizeProxyQualityMessage, localizeProxyQualitySummary } from '@/utils/proxyQualityDisplay'
 
 const { t, locale } = useI18n()
 const proxyLocation = computed(() => createProxyLocationFormatter(locale.value))
+const latencyFailureTitle = (row: Proxy) => {
+  const message = row.latency_message
+  // A failed quality snapshot stores the same summary in both fields.
+  if (message && message === row.quality_summary) return localizeProxyQualitySummary(message, locale.value)
+  return message || undefined
+}
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
