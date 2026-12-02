@@ -189,11 +189,11 @@
                 <img
                   v-if="row.country_code"
                   :src="flagUrl(row.country_code)"
-                  :alt="row.country || row.country_code"
+                  :alt="proxyLocation.country(row) || row.country_code"
                   class="h-4 w-6 rounded-sm"
                 />
-                <span v-if="formatLocation(row)" class="text-sm text-gray-700 dark:text-gray-200">
-                  {{ formatLocation(row) }}
+                <span v-if="proxyLocation.label(row)" class="text-sm text-gray-700 dark:text-gray-200">
+                  {{ proxyLocation.label(row) }}
                 </span>
                 <span v-else class="text-sm text-gray-400">-</span>
               </div>
@@ -225,7 +225,7 @@
               <span
                 v-if="row.latency_status === 'failed'"
                 class="badge badge-danger"
-                :title="row.latency_message || undefined"
+                :title="latencyFailureTitle(row)"
               >
                 {{ t('admin.proxies.latencyFailed') }}
               </span>
@@ -239,7 +239,7 @@
               <div
                 v-if="typeof row.quality_checked === 'number'"
                 class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"
-                :title="row.quality_summary || undefined"
+                :title="localizeProxyQualitySummary(row.quality_summary || '', locale) || undefined"
               >
                 <span>{{ t('admin.proxies.qualityInline', { grade: row.quality_grade || '-', score: row.quality_score ?? '-' }) }}</span>
                 <span class="badge" :class="qualityOverallClass(row.quality_status)">
@@ -864,7 +864,7 @@
                 {{ qualityReportProxy?.name || '-' }}
               </div>
               <div class="mt-1 text-sm text-gray-700 dark:text-gray-200">
-                {{ qualityReport.summary }}
+                {{ localizeProxyQualitySummary(qualityReport.summary, locale) }}
               </div>
             </div>
             <div class="text-right">
@@ -878,7 +878,7 @@
           </div>
           <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300">
             <div>{{ t('admin.proxies.qualityExitIP') }}: {{ qualityReport.exit_ip || '-' }}</div>
-            <div>{{ t('admin.proxies.qualityCountry') }}: {{ qualityReport.country || '-' }}</div>
+            <div>{{ t('admin.proxies.qualityCountry') }}: {{ proxyLocation.country(qualityReport) || '-' }}</div>
             <div>
               {{ t('admin.proxies.qualityBaseLatency') }}:
               {{ typeof qualityReport.base_latency_ms === 'number' ? `${qualityReport.base_latency_ms}ms` : '-' }}
@@ -909,7 +909,7 @@
                   {{ typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-' }}
                 </td>
                 <td class="px-3 py-2 text-gray-600 dark:text-gray-300">
-                  <span>{{ item.message || '-' }}</span>
+                  <span>{{ localizeProxyQualityMessage(item, locale) || '-' }}</span>
                   <span v-if="item.cf_ray" class="ml-1 text-xs text-gray-400">(cf-ray: {{ item.cf_ray }})</span>
                 </td>
               </tr>
@@ -974,6 +974,8 @@
 </template>
 
 <script setup lang="ts">
+import { localizeApiErrorFallback } from '@/utils/apiError'
+
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -998,8 +1000,17 @@ import { useTableSelection } from '@/composables/useTableSelection'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
+import { createProxyLocationFormatter } from '@/utils/proxyLocation'
+import { localizeProxyQualityMessage, localizeProxyQualitySummary } from '@/utils/proxyQualityDisplay'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const proxyLocation = computed(() => createProxyLocationFormatter(locale.value))
+const latencyFailureTitle = (row: Proxy) => {
+  const message = row.latency_message
+  // A failed quality snapshot stores the same summary in both fields.
+  if (message && message === row.quality_summary) return localizeProxyQualitySummary(message, locale.value)
+  return message || undefined
+}
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
@@ -1379,7 +1390,7 @@ const handleBatchCreate = async () => {
     closeCreateModal()
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.failedToImport'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.failedToImport')))
     console.error('Error batch creating proxies:', error)
   } finally {
     submitting.value = false
@@ -1417,7 +1428,7 @@ const handleCreateProxy = async () => {
     closeCreateModal()
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.failedToCreate'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.failedToCreate')))
     console.error('Error creating proxy:', error)
   } finally {
     submitting.value = false
@@ -1489,7 +1500,7 @@ const handleUpdateProxy = async () => {
     closeEditModal()
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.failedToUpdate'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.failedToUpdate')))
     console.error('Error updating proxy:', error)
   } finally {
     submitting.value = false
@@ -1565,11 +1576,6 @@ const applyQualityResult = (proxyId: number, result: ProxyQualityCheckResult) =>
   target.quality_checked = result.checked_at
 }
 
-const formatLocation = (proxy: Proxy) => {
-  const parts = [proxy.country, proxy.city].filter(Boolean) as string[]
-  return parts.join(' · ')
-}
-
 const flagUrl = (code: string) =>
   `https://unpkg.com/flag-icons/flags/4x3/${code.toLowerCase()}.svg`
 
@@ -1605,12 +1611,12 @@ const runProxyTest = async (proxyId: number, notify: boolean) => {
           : t('admin.proxies.proxyWorking')
         appStore.showSuccess(message)
       } else {
-        appStore.showError(result.message || t('admin.proxies.proxyTestFailed'))
+        appStore.showError(localizeApiErrorFallback(result.message, t('admin.proxies.proxyTestFailed')))
       }
     }
     return result
   } catch (error: any) {
-    const message = error.response?.data?.detail || t('admin.proxies.failedToTest')
+    const message = localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.failedToTest'))
     applyLatencyResult(proxyId, { success: false, message })
     if (notify) {
       appStore.showError(message)
@@ -1641,7 +1647,7 @@ const handleQualityCheck = async (proxy: Proxy) => {
       t('admin.proxies.qualityCheckDone', { score: result.score, grade: result.grade })
     )
   } catch (error: any) {
-    const message = error.response?.data?.detail || t('admin.proxies.qualityCheckFailed')
+    const message = localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.qualityCheckFailed'))
     appStore.showError(message)
     console.error('Error checking proxy quality:', error)
   } finally {
@@ -1873,7 +1879,7 @@ const handleBatchTest = async () => {
     appStore.showSuccess(t('admin.proxies.batchTestDone', { count: ids.length }))
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.batchTestFailed'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.batchTestFailed')))
     console.error('Error batch testing proxies:', error)
   } finally {
     batchTesting.value = false
@@ -1910,7 +1916,7 @@ const handleBatchQualityCheck = async () => {
     )
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.batchQualityFailed'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.batchQualityFailed')))
     console.error('Error batch checking quality:', error)
   } finally {
     batchQualityChecking.value = false
@@ -1945,7 +1951,7 @@ const handleExportData = async () => {
     URL.revokeObjectURL(url)
     appStore.showSuccess(t('admin.proxies.dataExported'))
   } catch (error: any) {
-    appStore.showError(error?.message || t('admin.proxies.dataExportFailed'))
+    appStore.showError(localizeApiErrorFallback(error?.message, t('admin.proxies.dataExportFailed')))
   } finally {
     exportingData.value = false
     showExportDataDialog.value = false
@@ -1979,7 +1985,7 @@ const confirmDelete = async () => {
     deletingProxy.value = null
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.failedToDelete'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.failedToDelete')))
     console.error('Error deleting proxy:', error)
   }
 }
@@ -2006,7 +2012,7 @@ const confirmBatchDelete = async () => {
     showBatchDeleteDialog.value = false
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.batchDeleteFailed'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.batchDeleteFailed')))
     console.error('Error batch deleting proxies:', error)
   }
 }
@@ -2020,7 +2026,7 @@ const openAccountsModal = async (proxy: Proxy) => {
   try {
     proxyAccounts.value = await adminAPI.proxies.getProxyAccounts(proxy.id)
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.accountsFailed'))
+    appStore.showError(localizeApiErrorFallback(error.response?.data?.detail, t('admin.proxies.accountsFailed')))
     console.error('Error loading proxy accounts:', error)
   } finally {
     accountsLoading.value = false

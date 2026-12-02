@@ -220,7 +220,10 @@
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
                   ${{ usageStats[row.id].today_actual_cost.toFixed(4) }}
                 </span>
-                <span v-else :title="t('usage.statsUnavailable')">—</span>
+                <span v-else>
+                  <span aria-hidden="true" :title="t('usage.statsUnavailable')">—</span>
+                  <span class="sr-only">{{ t('usage.statsUnavailable') }}</span>
+                </span>
               </div>
               <div class="mt-0.5 flex items-center gap-1.5">
                 <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
@@ -231,7 +234,10 @@
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
                   ${{ usageStats[row.id].total_actual_cost.toFixed(4) }}
                 </span>
-                <span v-else :title="t('usage.statsUnavailable')">—</span>
+                <span v-else>
+                  <span aria-hidden="true" :title="t('usage.statsUnavailable')">—</span>
+                  <span class="sr-only">{{ t('usage.statsUnavailable') }}</span>
+                </span>
               </div>
               <!-- Quota progress (if quota is set) -->
               <div v-if="row.quota > 0" class="mt-1.5">
@@ -1210,6 +1216,8 @@
 </template>
 
 <script setup lang="ts">
+import { localizeApiErrorFallback } from '@/utils/apiError'
+
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1913,7 +1921,7 @@ const handleSubmit = async () => {
     closeModals()
     loadApiKeys()
   } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
+    const errorMsg = localizeApiErrorFallback(error.response?.data?.detail, t('keys.failedToSave'))
     appStore.showError(errorMsg)
     // Don't advance tour on error
   } finally {
@@ -1936,7 +1944,7 @@ const handleDelete = async () => {
     loadApiKeys()
   } catch (error: any) {
     // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
-    const errorMsg = error?.message || t('keys.failedToDelete')
+    const errorMsg = localizeApiErrorFallback(error?.message, t('keys.failedToDelete'))
     appStore.showError(errorMsg)
   }
 }
@@ -1995,7 +2003,7 @@ const resetQuotaUsed = async () => {
       }
     }
   } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetQuota')
+    const errorMsg = localizeApiErrorFallback(error.response?.data?.detail, t('keys.failedToResetQuota'))
     appStore.showError(errorMsg)
   }
 }
@@ -2026,7 +2034,7 @@ const resetRateLimitUsage = async () => {
       selectedKey.value = refreshedKey
     }
   } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetRateLimit')
+    const errorMsg = localizeApiErrorFallback(error.response?.data?.detail, t('keys.failedToResetRateLimit'))
     appStore.showError(errorMsg)
   }
 }
