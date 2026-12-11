@@ -100,11 +100,13 @@ describe('channel monitor Grok provider', () => {
     await flushPromises()
 
     expect(PROVIDERS).toContain(PROVIDER_GROK)
-    // Provider grid mirrors the full backend oneof list (migration 239 CHECK):
-    // openai/anthropic/gemini/grok/antigravity/kimi/zhipu/deepseek/minimax/
-    // opencode_go/ollama_cloud.
+    expect(PROVIDERS).toContain('ollama_cloud')
+    expect(PROVIDERS).toContain('minimax')
+    expect(PROVIDERS).toContain('opencode_go')
     const providerButtons = wrapper.findAll('[data-testid^="monitor-provider-"]')
-    expect(providerButtons).toHaveLength(11)
+    expect(providerButtons.map(button => button.attributes('data-testid')).sort()).toEqual(
+      PROVIDERS.map(provider => `monitor-provider-${provider}`).sort()
+    )
     expect(providerButtons[0].element.parentElement?.className).toContain('grid-cols-2')
     expect(providerButtons[0].element.parentElement?.className).toContain('sm:grid-cols-4')
 

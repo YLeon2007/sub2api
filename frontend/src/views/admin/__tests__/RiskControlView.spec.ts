@@ -68,6 +68,7 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
+      locale: { value: 'en' },
       t: (key: string, params?: Record<string, string | number>) => {
         if (key === 'admin.riskControl.preBlockAPIKeyLoadSummary') {
           return `同步并发 ${params?.active} / 可用 Key ${params?.available}，累计 ${params?.total} 次，worker：${params?.workerActive} / ${params?.workerTotal}`
@@ -461,7 +462,7 @@ describe('admin RiskControlView', () => {
     expect(wrapper.text()).not.toContain('admin.riskControl.preBlockSyncStatus')
     expect(wrapper.text()).toContain('admin.riskControl.records')
     expect(wrapper.text()).toContain('12')
-    expect(wrapper.text()).toContain('2 / 32,768')
+    expect(wrapper.text()).toMatch(/2 \/ 32(?:,|[\u00a0\s])?768/)
   })
 
   it('shows pre-block synchronous moderation metrics separately from worker queue', async () => {

@@ -21,10 +21,7 @@ func TestFinalizeProxyQualityResult_ScoreAndGrade(t *testing.T) {
 
 	require.Equal(t, 38, result.Score)
 	require.Equal(t, "F", result.Grade)
-	require.Contains(t, result.Summary, "通过 2 项")
-	require.Contains(t, result.Summary, "告警 1 项")
-	require.Contains(t, result.Summary, "失败 1 项")
-	require.Contains(t, result.Summary, "挑战 1 项")
+	require.Equal(t, "通过 2 项，告警 1 项，失败 1 项，挑战 1 项", result.Summary)
 }
 
 func TestRunProxyQualityTarget_CloudflareChallenge(t *testing.T) {
@@ -49,6 +46,7 @@ func TestRunProxyQualityTarget_CloudflareChallenge(t *testing.T) {
 	require.Equal(t, "challenge", item.Status)
 	require.Equal(t, http.StatusForbidden, item.HTTPStatus)
 	require.Equal(t, "test-ray-123", item.CFRay)
+	require.Equal(t, "命中 Cloudflare challenge", item.Message)
 }
 
 func TestRunProxyQualityTarget_AllowedStatusPass(t *testing.T) {
@@ -91,7 +89,7 @@ func TestRunProxyQualityTarget_AllowedStatusPassForUnauthorized(t *testing.T) {
 	item := runProxyQualityTarget(context.Background(), server.Client(), target)
 	require.Equal(t, "pass", item.Status)
 	require.Equal(t, http.StatusUnauthorized, item.HTTPStatus)
-	require.Contains(t, item.Message, "目标可达")
+	require.Equal(t, "HTTP 401（目标可达）", item.Message)
 }
 
 func TestProxyQualityTargets_IncludesGrok(t *testing.T) {

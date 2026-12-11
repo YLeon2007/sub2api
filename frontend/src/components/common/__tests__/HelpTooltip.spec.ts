@@ -5,6 +5,11 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 
 enableAutoUnmount(afterEach)
 
+vi.mock('vue-i18n', async () => ({
+  ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
+  useI18n: () => ({ t: (key: string) => key === 'common.close' ? 'Закрыть' : key })
+}))
+
 function getTooltipElement(): HTMLDivElement {
   const tooltip = document.body.querySelector('[role="tooltip"]')
   if (!(tooltip instanceof HTMLDivElement)) {
@@ -89,7 +94,7 @@ describe('HelpTooltip', () => {
     expect(tooltip.style.display).not.toBe('none')
     expect(tooltip.textContent).toContain('click details')
 
-    const closeButton = tooltip.querySelector('button[aria-label="Close"]')
+    const closeButton = tooltip.querySelector('button[aria-label="Закрыть"]')
     if (!(closeButton instanceof HTMLButtonElement)) {
       throw new Error('close button not found')
     }

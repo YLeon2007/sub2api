@@ -12,12 +12,14 @@ const {
   getUsageSummary,
   getCapacitySummary,
   getLiveCapability,
+  updateGroup,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
   getUsageSummary: vi.fn(),
   getCapacitySummary: vi.fn(),
   getLiveCapability: vi.fn(),
+  updateGroup: vi.fn(),
 }));
 
 vi.mock("@/api/admin", () => ({
@@ -30,7 +32,7 @@ vi.mock("@/api/admin", () => ({
       getCapacitySummary,
       getLiveCapability,
       create: vi.fn(),
-      update: vi.fn(),
+      update: updateGroup,
       delete: vi.fn(),
       duplicate: vi.fn(),
       updateSortOrder: vi.fn(),
@@ -54,6 +56,10 @@ vi.mock("@/stores/onboarding", () => ({
     isCurrentStep: vi.fn(() => false),
     nextStep: vi.fn(),
   }),
+}));
+
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ isSimpleMode: false }),
 }));
 
 vi.mock("vue-i18n", async () => {
@@ -124,7 +130,7 @@ const sourceGroup = {
   account_count: 1,
   active_account_count: 1,
   rate_limited_account_count: 0,
-  models_list_config: undefined,
+  model_allowlist: undefined,
   codex_models_manifest_config: {
     enabled: false,
     account_ids: [],
@@ -203,7 +209,7 @@ const CodexManifestAccountsFieldStub = defineComponent({
   },
 });
 
-const mountView = () =>
+const mountView = (stubManifestField = true) =>
   mount(GroupsView, {
     global: {
       plugins: [createPinia()],
@@ -221,8 +227,7 @@ const mountView = () =>
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
-        ReasoningEffortPolicyFields: true,
-        CodexManifestAccountsField: CodexManifestAccountsFieldStub,
+        CodexManifestAccountsField: stubManifestField ? CodexManifestAccountsFieldStub : false,
         PricingEntryCard: true,
         VueDraggable: true,
       },
@@ -237,6 +242,7 @@ describe("GroupsView Codex manifest binding", () => {
     getUsageSummary.mockReset();
     getCapacitySummary.mockReset();
     getLiveCapability.mockReset();
+    updateGroup.mockReset().mockResolvedValue(sourceGroup);
 
     listGroups.mockResolvedValue({
       items: [sourceGroup],
@@ -289,5 +295,32 @@ describe("GroupsView Codex manifest binding", () => {
     );
 
     wrapper.unmount();
+  });
+
+  it.each([false, true])('round-trips the hidden-mode switch independently of pinning (saved: %s)', async (saved) => {
+    const config = { ...sourceGroup.codex_models_manifest_config, keep_hidden_auto_modes: saved };
+    listGroups.mockResolvedValueOnce({
+      items: [{ ...sourceGroup, codex_models_manifest_config: config }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    });
+    const wrapper = mountView(false);
+    try {
+      await flushPromises();
+      await wrapper.findAll('button').find(button => button.text().includes('common.edit'))!.trigger('click');
+      await flushPromises();
+
+      const toggle = wrapper.get('[data-testid="codex-manifest-keep-hidden-auto-modes-toggle"]');
+      expect(toggle.attributes('aria-checked')).toBe(String(saved));
+      await toggle.trigger('click');
+      await wrapper.get('#edit-group-form').trigger('submit');
+      await flushPromises();
+
+      expect(updateGroup).toHaveBeenCalledTimes(1);
+      expect(updateGroup).toHaveBeenCalledWith(sourceGroup.id, expect.objectContaining({
+        codex_models_manifest_config: { ...config, keep_hidden_auto_modes: !saved },
+      }));
+    } finally {
+      wrapper.unmount();
+    }
   });
 });
