@@ -57,16 +57,6 @@ const (
 	defaultProxyProbeResponseMaxBytes = int64(1024 * 1024)
 )
 
-// probeURLs 按优先级排列的内置探测 URL 列表。
-// 某些 AI API 专用代理只允许访问特定域名，因此需要多个备选。
-var probeURLs = []struct {
-	url    string
-	parser string
-}{
-	{"http://ip-api.com/json/?lang=zh-CN", "ip-api"},
-	{"http://api64.ipify.org?format=json", "ipify"},
-}
-
 type configuredProbeTarget struct {
 	url    string
 	parser string
@@ -92,19 +82,20 @@ func (s *proxyProbeService) ProbeProxy(ctx context.Context, proxyURL string) (*s
 		return nil, 0, fmt.Errorf("failed to create proxy client: %w", err)
 	}
 
-	var lastErr error
-	if len(s.configuredProbeURLs) > 0 {
-		for _, probe := range s.configuredProbeURLs {
-			exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probe.url, probe.parser)
-			if err == nil {
-				return exitInfo, latencyMs, nil
-			}
-			lastErr = err
+	targets := s.configuredProbeURLs
+	if len(targets) == 0 {
+		lang := service.ProxyProbeLanguage(ctx)
+		if lang == "zh" {
+			lang = "zh-CN" // ip-api uses zh-CN for the panel's Chinese locale.
 		}
-		return nil, 0, fmt.Errorf("all probe URLs failed, last error: %w", lastErr)
+		targets = []configuredProbeTarget{
+			{"http://ip-api.com/json/?lang=" + lang, "ip-api"},
+			{"http://api64.ipify.org?format=json", "ipify"},
+		}
 	}
 
-	for _, probe := range probeURLs {
+	var lastErr error
+	for _, probe := range targets {
 		exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probe.url, probe.parser)
 		if err == nil {
 			return exitInfo, latencyMs, nil

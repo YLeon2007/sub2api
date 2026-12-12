@@ -733,6 +733,8 @@ describe('user KeysView column settings', () => {
       const usage = () => wrapper.get('[data-test="usage"]').text()
       expect(usage()).not.toContain('$')
       expect(usage()).toContain('—')
+      expect(wrapper.get('[data-test="usage"]').findAll('.sr-only').map(node => node.text()))
+        .toEqual(['usage.statsUnavailable', 'usage.statsUnavailable'])
 
       getDashboardApiKeysUsage.mockResolvedValueOnce({
         stats: { 1: { api_key_id: 1, today_actual_cost: 0, total_actual_cost: 12 } },
@@ -741,6 +743,7 @@ describe('user KeysView column settings', () => {
       await flushPromises()
       expect(usage()).toContain('$0.0000')
       expect(usage()).toContain('$12.0000')
+      expect(wrapper.get('[data-test="usage"]').find('.sr-only').exists()).toBe(false)
 
       await wrapper.get('button[title="Refresh"]').trigger('click')
       await flushPromises()
