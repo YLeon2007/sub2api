@@ -17,10 +17,21 @@ vi.mock('@/api/admin', () => ({
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  const { default: accounts } = await import('@/i18n/locales/en/admin/accounts')
+  const { default: dashboard } = await import('@/i18n/locales/en/dashboard')
+  const { fiveHourLabel, sevenDayLabel } = accounts.accounts.usageWindow
+  const { requestCountUnit, accountCostShort, userCostShort } = dashboard.usage
+  const windowLabels: Record<string, string> = {
+    'usage.requestCountUnit': requestCountUnit,
+    'usage.accountCostShort': accountCostShort,
+    'usage.userCostShort': userCostShort,
+    'admin.accounts.usageWindow.fiveHourLabel': fiveHourLabel,
+    'admin.accounts.usageWindow.sevenDayLabel': sevenDayLabel,
+  }
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
+      t: (key: string) => windowLabels[key] ?? key
     })
   }
 })

@@ -43,7 +43,7 @@
         <!-- 5h Window -->
         <UsageProgressBar
           v-if="usageInfo.five_hour"
-          label="5h"
+          :label="t('admin.accounts.usageWindow.fiveHourLabel')"
           :utilization="usageInfo.five_hour.utilization"
           :resets-at="usageInfo.five_hour.resets_at"
           :window-stats="usageInfo.five_hour.window_stats"
@@ -54,7 +54,7 @@
         <!-- 7d Window (OAuth or Setup Token with passive samples) -->
         <UsageProgressBar
           v-if="usageInfo.seven_day"
-          label="7d"
+          :label="t('admin.accounts.usageWindow.sevenDayLabel')"
           :utilization="usageInfo.seven_day.utilization"
           :resets-at="usageInfo.seven_day.resets_at"
           :window-stats="usageInfo.seven_day.window_stats"
@@ -223,9 +223,9 @@
     <!-- Antigravity OAuth accounts: fetch usage from API -->
     <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
       <div v-if="todayStats" class="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
-        {{ formatKeyRequests }} req · {{ formatKeyTokens }} ·
-        <span :title="t('usage.accountBilled')">A ${{ formatKeyCost }}</span>
-        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')"> · U ${{ formatKeyUserCost }}</span>
+        {{ formatKeyRequests }} {{ t('usage.requestCountUnit') }} · {{ formatKeyTokens }} ·
+        <span :title="t('usage.accountBilled')">{{ t('usage.accountCostShort') }} ${{ formatKeyCost }}</span>
+        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')"> · {{ t('usage.userCostShort') }} ${{ formatKeyUserCost }}</span>
       </div>
       <!-- 账户类型徽章 -->
       <div v-if="antigravityTierLabel" class="mb-1 flex items-center gap-1">
@@ -607,20 +607,20 @@
         >
           <div class="flex items-center gap-1.5 text-[9px] text-gray-500 dark:text-gray-400">
             <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
-              {{ formatKeyRequests }} req
+              {{ formatKeyRequests }} {{ t('usage.requestCountUnit') }}
             </span>
             <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
               {{ formatKeyTokens }}
             </span>
             <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
-              A ${{ formatKeyCost }}
+              {{ t('usage.accountCostShort') }} ${{ formatKeyCost }}
             </span>
             <span
               v-if="todayStats.user_cost != null"
               class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
               :title="t('usage.userBilled')"
             >
-              U ${{ formatKeyUserCost }}
+              {{ t('usage.userCostShort') }} ${{ formatKeyUserCost }}
             </span>
           </div>
         </div>
@@ -721,20 +721,20 @@
       >
         <div class="flex items-center gap-1.5 text-[9px] text-gray-500 dark:text-gray-400">
           <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
-            {{ formatKeyRequests }} req
+            {{ formatKeyRequests }} {{ t('usage.requestCountUnit') }}
           </span>
           <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
             {{ formatKeyTokens }}
           </span>
           <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
-            A ${{ formatKeyCost }}
+            {{ t('usage.accountCostShort') }} ${{ formatKeyCost }}
           </span>
           <span
             v-if="todayStats.user_cost != null"
             class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
             :title="t('usage.userBilled')"
           >
-            U ${{ formatKeyUserCost }}
+            {{ t('usage.userCostShort') }} ${{ formatKeyUserCost }}
           </span>
         </div>
       </div>

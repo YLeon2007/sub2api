@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 )
@@ -44,31 +45,54 @@ func (s *ProxyProbeServiceSuite) TestProbeProxy_InvalidProxyURL() {
 }
 
 func (s *ProxyProbeServiceSuite) TestProbeProxy_UnsupportedProxyScheme() {
-	_, _, err := s.prober.ProbeProxy(s.ctx, "ftp://127.0.0.1:1")
+	_, _, err := s.prober.ProbeProxy(s.ctx, "ftp://192.0.2.1:1")
 	require.Error(s.T(), err)
 	require.ErrorContains(s.T(), err, "failed to create proxy client")
 }
 
 func (s *ProxyProbeServiceSuite) TestProbeProxy_Success_IPAPI() {
+	requests := make(chan string, 2)
 	s.setupProxyServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 检查是否是 ip-api 请求
+		requests <- r.Method + " " + r.URL.RequestURI()
 		if strings.Contains(r.RequestURI, "ip-api.com") {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"status":"success","query":"1.2.3.4","city":"c","regionName":"r","country":"cc","countryCode":"CC"}`)
+			_, _ = io.WriteString(w, `{"status":"success","query":"192.0.2.10","city":"Братислава","regionName":"Братиславский край","country":"Словакия","countryCode":"SK"}`)
 			return
 		}
-		// 其他请求返回错误
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 
-	info, latencyMs, err := s.prober.ProbeProxy(s.ctx, s.proxySrv.URL)
+	// No configured URLs or request language. Disable target DNS validation in
+	// this fixture only: the local HTTP proxy answers without forwarding.
+	info, latencyMs, err := NewProxyExitInfoProber(&config.Config{}).ProbeProxy(s.ctx, s.proxySrv.URL)
 	require.NoError(s.T(), err, "ProbeProxy")
+	require.Len(s.T(), requests, 1)
+	require.Equal(s.T(), "GET /json/?lang=ru", <-requests)
 	require.GreaterOrEqual(s.T(), latencyMs, int64(0), "unexpected latency")
-	require.Equal(s.T(), "1.2.3.4", info.IP)
-	require.Equal(s.T(), "c", info.City)
-	require.Equal(s.T(), "r", info.Region)
-	require.Equal(s.T(), "cc", info.Country)
-	require.Equal(s.T(), "CC", info.CountryCode)
+	require.Equal(s.T(), "192.0.2.10", info.IP)
+	require.Equal(s.T(), "Братислава", info.City)
+	require.Equal(s.T(), "Братиславский край", info.Region)
+	require.Equal(s.T(), "Словакия", info.Country)
+	require.Equal(s.T(), "SK", info.CountryCode)
+}
+
+func (s *ProxyProbeServiceSuite) TestProbeProxy_PreservesConfiguredURL() {
+	const target = "http://geo.example.invalid/custom?fields=status,query,city,country,countryCode&lang=zh-CN"
+	requests := make(chan string, 2)
+	s.setupProxyServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.Method + " " + r.RequestURI
+		_, _ = io.WriteString(w, `{"status":"success","query":"198.51.100.20","city":"纽约市","country":"美国","countryCode":"US"}`)
+	}))
+	cfg := &config.Config{}
+	cfg.Security.ProxyProbe.URLs = []config.ProbeURLConfig{{URL: target, Parser: "ip-api"}}
+	info, _, err := NewProxyExitInfoProber(cfg).ProbeProxy(s.ctx, s.proxySrv.URL)
+	require.NoError(s.T(), err)
+	require.Len(s.T(), requests, 1)
+	require.Equal(s.T(), "GET "+target, <-requests)
+	require.Equal(s.T(), "198.51.100.20", info.IP)
+	require.Equal(s.T(), "纽约市", info.City)
+	require.Equal(s.T(), "美国", info.Country)
+	require.Equal(s.T(), "US", info.CountryCode)
 }
 
 func (s *ProxyProbeServiceSuite) TestProbeProxy_Success_IPifyFallback() {
@@ -79,9 +103,9 @@ func (s *ProxyProbeServiceSuite) TestProbeProxy_Success_IPifyFallback() {
 			return
 		}
 		// ipify 成功
-		if strings.Contains(r.RequestURI, "api64.ipify.org") {
+		if strings.Contains(r.RequestURI, "api64.ipify.org") && r.URL.RawQuery == "format=json" {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"ip": "5.6.7.8"}`)
+			_, _ = io.WriteString(w, `{"ip": "203.0.113.8"}`)
 			return
 		}
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -90,7 +114,10 @@ func (s *ProxyProbeServiceSuite) TestProbeProxy_Success_IPifyFallback() {
 	info, latencyMs, err := s.prober.ProbeProxy(s.ctx, s.proxySrv.URL)
 	require.NoError(s.T(), err, "ProbeProxy should fallback to ipify")
 	require.GreaterOrEqual(s.T(), latencyMs, int64(0), "unexpected latency")
-	require.Equal(s.T(), "5.6.7.8", info.IP)
+	require.Equal(s.T(), "203.0.113.8", info.IP)
+	require.Empty(s.T(), info.CountryCode)
+	require.Empty(s.T(), info.Country)
+	require.Empty(s.T(), info.City)
 }
 
 func (s *ProxyProbeServiceSuite) TestProbeProxy_AllFailed() {
@@ -133,11 +160,11 @@ func (s *ProxyProbeServiceSuite) TestProbeProxy_ProxyServerClosed() {
 }
 
 func (s *ProxyProbeServiceSuite) TestParseIPAPI_Success() {
-	body := []byte(`{"status":"success","query":"1.2.3.4","city":"Beijing","regionName":"Beijing","country":"China","countryCode":"CN"}`)
+	body := []byte(`{"status":"success","query":"192.0.2.10","city":"Beijing","regionName":"Beijing","country":"China","countryCode":"CN"}`)
 	info, latencyMs, err := s.prober.parseIPAPI(body, 100)
 	require.NoError(s.T(), err)
 	require.Equal(s.T(), int64(100), latencyMs)
-	require.Equal(s.T(), "1.2.3.4", info.IP)
+	require.Equal(s.T(), "192.0.2.10", info.IP)
 	require.Equal(s.T(), "Beijing", info.City)
 	require.Equal(s.T(), "Beijing", info.Region)
 	require.Equal(s.T(), "China", info.Country)
