@@ -5697,7 +5697,7 @@ export const ruOverrides = {
         "required": "Укажите адрес, если включён пользовательский URL вышестоящего сервиса.",
         "invalid": "Некорректный адрес вышестоящего сервиса (требуется полный URL http(s)://).",
         "presets": {
-          "cli": "Grok CLI gateway",
+          "cli": "Шлюз Grok Build CLI",
           "official": "Официальный xAI API"
         }
       },

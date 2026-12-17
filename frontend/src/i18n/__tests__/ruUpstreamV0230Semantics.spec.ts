@@ -16,6 +16,10 @@ describe('Russian interface for Sub2API 0.2.30', () => {
     expect([c.codexVideoReadBridgeEnabled, c.codexVideoReadBridgeDisabled]).toEqual(['Включить', 'Выключить'])
   })
 
+  it('identifies the Grok Build CLI gateway in Russian', () => {
+    expect(ruOverrides.admin.accounts.grokCustomBaseUrl.presets.cli).toBe('Шлюз Grok Build CLI')
+  })
+
   it('uses a neutral page title regardless of payment outcome', () => {
     expect(ruOverrides.payment.result.title).toBe('Результат оплаты')
     expect(ruOverrides.payment.result.title).not.toBe(ruOverrides.payment.result.success)
