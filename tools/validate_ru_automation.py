@@ -31,7 +31,7 @@ SECRET_REF_RE = re.compile(r"secrets\.([A-Za-z_][A-Za-z0-9_]*)")
 WRITE_PERMISSION_RE = re.compile(r"^\s*(actions|checks|contents|deployments|id-token|issues|packages|pages|pull-requests|security-events|statuses)\s*:\s*write\s*$", re.M)
 ACTION_REF_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*[^@\s]+@([^\s#]+)", re.M)
 APPROVED_GORELEASER_DOCKERFILE_SHA256 = "761adda9fccae39a4c07b16c938f640818e561cf782f71ea5116aa70ef1e24e8"
-APPROVED_DEPLOY_COMPOSE_SHA256 = "6768dc9b28490af062c2dedc148d843e89260d18b48b8427b1a735caca71000d"
+APPROVED_DEPLOY_COMPOSE_SHA256 = "e194f2d3351f3f8c810543d8b2c3ac6ea8eb2c9590eee9bf9129eda34f45da70"
 RU_VERSION_RE = re.compile(
     r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-ru\.[1-9]\d*"
 )

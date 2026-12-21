@@ -27,7 +27,7 @@ container --version
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/YLeon2007/sub2api.git
+git clone --branch v0.2.31-ru.2 https://github.com/YLeon2007/sub2api.git
 cd sub2api/deploy
 
 # Создаёт .env со случайными секретами PostgreSQL, JWT и TOTP.
@@ -102,7 +102,7 @@ export SUB2API_ENV_FILE=/absolute/path/to/sub2api.env
 Доступны отдельные переопределения образов для Apple:
 
 ```dotenv
-APPLE_CONTAINER_SUB2API_IMAGE=ghcr.io/yleon2007/sub2api:0.2.31-ru.1
+APPLE_CONTAINER_SUB2API_IMAGE=ghcr.io/yleon2007/sub2api:0.2.31-ru.2
 APPLE_CONTAINER_POSTGRES_IMAGE=postgres:18-alpine
 APPLE_CONTAINER_REDIS_IMAGE=redis:8-alpine
 ```
@@ -193,7 +193,7 @@ container exec sub2api-apple sh -c 'tar -C "$DATA_DIR" -czf - .' \
 
 # Удалите только app-контейнер, чтобы helper мог смонтировать его named volume.
 container delete sub2api-apple
-SUB2API_IMAGE=ghcr.io/yleon2007/sub2api:0.2.31-ru.1 # Должен совпадать с APPLE_CONTAINER_SUB2API_IMAGE в .env.
+SUB2API_IMAGE=ghcr.io/yleon2007/sub2api:0.2.31-ru.2 # Должен совпадать с APPLE_CONTAINER_SUB2API_IMAGE в .env.
 container run --rm --name sub2api-apple-data-restore \
   --entrypoint /bin/sh \
   --volume sub2api-apple-data:/restore \
