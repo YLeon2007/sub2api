@@ -16,18 +16,23 @@ describe('build toolchain compatibility', () => {
     if (minor === 27) expect(patch).toBeGreaterThanOrEqual(4)
   })
 
-  it('declares the Node 22 minimum required by the patched Vue I18n release', () => {
+  it('declares the Node minimum for Vue I18n and jsdom loading ESM-only parse5', () => {
     expect(packageJson.dependencies['vue-i18n']).toBe('^11.4.25')
     expect(packageJson.devDependencies['@intlify/message-compiler']).toBe('11.4.25')
-    expect(packageJson.engines?.node).toBe('>=22')
+    expect(packageJson.pnpm.overrides['parse5@>=7.0.0 <8.1.1']).toBe('8.1.1')
+    expect(packageJson.engines?.node).toBe('>=22.12.0')
   })
 
   it.each(['backend-ci.yml', 'security-scan.yml', 'release.yml'])(
     '%s selects a supported Node runtime for every install/build/audit job',
     (workflow) => {
-      const versions = [...read(`.github/workflows/${workflow}`).matchAll(/node-version:\s*['"]?(\d+)/g)]
+      const versions = [...read(`.github/workflows/${workflow}`).matchAll(/node-version:\s*['"]?(\d+)(?:\.(\d+))?/g)]
       expect(versions.length).toBeGreaterThan(0)
-      for (const version of versions) expect(Number(version[1])).toBeGreaterThanOrEqual(22)
+      for (const [, major, minor] of versions) {
+        expect(Number(major)).toBeGreaterThanOrEqual(22)
+        // A major-only selector resolves to the latest patch on the runner.
+        if (major === '22' && minor !== undefined) expect(Number(minor)).toBeGreaterThanOrEqual(12)
+      }
     },
   )
 
