@@ -120,7 +120,7 @@ declare -A MSG_ZH=(
     # Version install
     ["installing_version"]="正在安装指定版本"
     ["version_not_found"]="指定版本不存在"
-    ["same_version"]="已经是该版本，无需操作"
+    ["same_version"]="磁盘上已有指定版本，但尚未确认运行中的版本。文件和服务均未更改。请检查服务日志后再重试激活。"
     ["rollback_complete"]="版本回退完成！"
     ["install_version_complete"]="指定版本安装完成！"
     ["validating_version"]="正在验证版本..."
@@ -246,7 +246,7 @@ declare -A MSG_EN=(
     # Version install
     ["installing_version"]="Installing specified version"
     ["version_not_found"]="Specified version not found"
-    ["same_version"]="Already at this version, no action needed"
+    ["same_version"]="The requested version is on disk. The running version is unverified. No files or services were changed. Check the service log before retrying activation."
     ["rollback_complete"]="Version rollback completed!"
     ["install_version_complete"]="Specified version installed!"
     ["validating_version"]="Validating version..."
@@ -1316,10 +1316,12 @@ install_version() {
     current_version=$(get_current_version)
     print_info "$(msg 'current_version'): $current_version"
 
-    # Check if same version
+    # A failed reload can leave an old worker active despite a new file on disk.
+    # Do not claim activation, overwrite the rollback backup or force a restart.
     if [ "$current_version" = "$target_version" ] || [ "$current_version" = "${target_version#v}" ]; then
         print_warning "$(msg 'same_version')"
-        exit 0
+        print_info "sudo journalctl -u sub2api -n 50"
+        exit 1
     fi
 
     # Detect whether the currently running instance supports zero-downtime blue-green reload

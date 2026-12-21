@@ -135,19 +135,22 @@ ROOT_DIR="$ROOT_DIR" CASE_INSTALL_DIR="$INSTALL_DIR" PAYLOAD_DIR="$TEST_ROOT" ba
 '
 
 MARKER="$TEST_ROOT/download-called"
+retry_status=0
 ROOT_DIR="$ROOT_DIR" CASE_INSTALL_DIR="$INSTALL_DIR" MARKER="$MARKER" bash -c '
     set -euo pipefail
     source <(head -n -1 "$ROOT_DIR/deploy/install.sh")
     INSTALL_DIR=$CASE_INSTALL_DIR
     print_info() { :; }
-    print_warning() { :; }
+    print_warning() { printf "%s" "$*" > "$MARKER.warning"; }
     print_error() { :; }
     msg() { printf "%s" "$1"; }
     list_versions() { :; }
     github_api_curl() { printf "200"; }
     download_and_extract() { : > "$MARKER"; }
     install_version v0.2.31-ru.2
-'
+' || retry_status=$?
+test "$retry_status" = 1
+test "$(<"$MARKER.warning")" = same_version
 test ! -e "$MARKER"
 
 grep -Fq 'install -v v0.1.0-ru.1' "$ROOT_DIR/deploy/install.sh"

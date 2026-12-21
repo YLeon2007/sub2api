@@ -136,6 +136,22 @@ echo "install GitHub token checks passed"
     kill() { [[ "$*" == '-USR2 10001' && "$deliver" == yes ]]; }
     print_success() { echo "SUCCESS: $*"; }
     for LANG_CHOICE in en zh; do
+        # A previous reload may have left an old worker serving a new file on disk.
+        for disk_version in v1.0.0-ru.1 1.0.0-ru.1; do
+            if report=$(
+                get_current_version() { echo "$disk_version"; }
+                download_and_extract() { echo DOWNLOAD; exit 7; }
+                kill() { echo SIGNAL; exit 8; }
+                install_version v1.0.0-ru.1
+            ); then
+                echo "disk version alone must not confirm activation: $report" >&2
+                exit 1
+            else
+                [[ $? == 1 ]]
+            fi
+            [[ "$report" == *"$(msg 'same_version')"* && "$report" == *'journalctl -u sub2api'* ]]
+            [[ "$report" != *SUCCESS:* && "$report" != *RESTART* && "$report" != *DOWNLOAD* && "$report" != *SIGNAL* ]]
+        done
         for action in upgrade install_version; do
             deliver=yes
             report=$("$action" v1.0.0-ru.1)

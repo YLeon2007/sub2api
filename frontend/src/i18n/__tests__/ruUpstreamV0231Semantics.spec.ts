@@ -10,6 +10,10 @@ describe('Russian interface for Sub2API 0.2.31', () => {
     expect(account.codexVideoReadBridgeDesc).toContain('При прямом подключении к OpenAI через OAuth')
     expect(account.codexVideoReadBridgeDesc).toContain('включите video_read, чтобы сервер')
     expect(account.codexVideoReadBridgeDesc).toContain('включение затронет их тоже')
+    expect(account.codexVideoReadBridgeInherit).toBe('Сбросить настройку аккаунта')
+    expect(account.codexVideoReadBridgeDesc).toContain(
+      '«Сбросить настройку аккаунта»: для OAuth действуют настройки канала или сервера, а для аккаунтов с API-ключом сброс отключает video_read независимо от этих настроек.'
+    )
     expect(account.codexVideoReadBridgeDesc).toContain('проверьте, поддерживает ли провайдер video_read')
     expect(account.codexVideoReadBridgeApiKeyDesc).toBe(
       'Передавать файлы через /v1/files и запросы video_read через /v1/responses без потоковой передачи. Используйте только для аккаунтов OpenAI с API-ключом, если провайдер работает через OAuth или его шлюз поддерживает video_read. По умолчанию функция выключена. Настройки канала и сервера не включают её автоматически.'
