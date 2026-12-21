@@ -8,6 +8,9 @@ describe('Russian interface for Sub2API 0.2.31', () => {
 
   it('requires explicit account opt-in for API key relay, unlike direct OAuth', () => {
     expect(account.codexVideoReadBridgeDesc).toContain('При прямом подключении к OpenAI через OAuth')
+    expect(account.codexVideoReadBridgeDesc).toContain('включите video_read, чтобы сервер')
+    expect(account.codexVideoReadBridgeDesc).toContain('включение затронет их тоже')
+    expect(account.codexVideoReadBridgeDesc).toContain('проверьте, поддерживает ли провайдер video_read')
     expect(account.codexVideoReadBridgeApiKeyDesc).toBe(
       'Передавать файлы через /v1/files и запросы video_read через /v1/responses без потоковой передачи. Используйте только для аккаунтов OpenAI с API-ключом, если провайдер работает через OAuth или его шлюз поддерживает video_read. По умолчанию функция выключена. Настройки канала и сервера не включают её автоматически.'
     )
@@ -17,8 +20,11 @@ describe('Russian interface for Sub2API 0.2.31', () => {
     expect(account.codexVideoReadBridgeApiKeyDisabledDesc).toBe(
       'По умолчанию выключено. Шлюз не направляет запросы video_read на этот аккаунт с API-ключом.'
     )
+  })
+
+  it('distinguishes the default scope from an enabled channel', () => {
     expect(admin.channels.form.codexVideoReadBridgeHint).toBe(
-      'В группах OpenAI сервер временно хранит загруженные через /v1/files файлы MP4 в памяти и извлекает кадры с помощью video_read для непотоковых запросов к /v1/responses. По умолчанию это правило действует для прямого подключения к OpenAI через OAuth. Для аккаунта с API-ключом включите функцию в самом аккаунте. Настройка аккаунта имеет приоритет. Выберите «По настройкам сервера», чтобы не задавать отдельное правило для канала.'
+      'Если включить video_read для прямого подключения к OpenAI через OAuth, сервер будет временно хранить загруженные через /v1/files файлы MP4 в памяти и извлекать кадры для непотоковых запросов к /v1/responses. Это правило действует в группах OpenAI. Для аккаунта с API-ключом включите функцию в самом аккаунте. Настройка аккаунта имеет приоритет. Выберите «По настройкам сервера», чтобы не задавать отдельное правило для канала. На сервере функция по умолчанию выключена.'
     )
   })
 
