@@ -115,6 +115,7 @@ declare -A MSG_ZH=(
     ["backup_created"]="备份已创建"
     ["starting_service"]="正在启动服务..."
     ["upgrade_complete"]="升级完成！"
+    ["reload_requested"]="已发送热重载请求。请查看服务日志，确认新进程已就绪。"
 
     # Version install
     ["installing_version"]="正在安装指定版本"
@@ -240,6 +241,7 @@ declare -A MSG_EN=(
     ["backup_created"]="Backup created"
     ["starting_service"]="Starting service..."
     ["upgrade_complete"]="Upgrade completed!"
+    ["reload_requested"]="Reload requested. Check the service log to confirm that the new worker is ready."
 
     # Version install
     ["installing_version"]="Installing specified version"
@@ -1280,7 +1282,7 @@ upgrade() {
         local main_pid
         main_pid=$(systemctl show -p MainPID --value sub2api 2>/dev/null || echo "")
         if [ -n "$main_pid" ] && [ "$main_pid" != "0" ] && kill -USR2 "$main_pid" 2>/dev/null; then
-            print_success "$(msg 'upgrade_complete') (zero-downtime reload, MainPID=$main_pid)"
+            print_info "$(msg 'reload_requested') (MainPID=$main_pid)"
             return 0
         fi
     fi
@@ -1355,7 +1357,8 @@ install_version() {
         local main_pid
         main_pid=$(systemctl show -p MainPID --value sub2api 2>/dev/null || echo "")
         if [ -n "$main_pid" ] && [ "$main_pid" != "0" ] && kill -USR2 "$main_pid" 2>/dev/null; then
-            print_success "$(msg 'service_started') (zero-downtime reload, MainPID=$main_pid)"
+            print_info "$(msg 'reload_requested') (MainPID=$main_pid)"
+            return 0
         else
             systemctl restart sub2api
         fi
@@ -1366,6 +1369,7 @@ install_version() {
         else
             print_error "$(msg 'service_start_failed')"
             print_info "sudo journalctl -u sub2api -n 50"
+            return 1
         fi
     fi
 

@@ -112,3 +112,42 @@ if grep -Fq "curl -fsSL --proto '=https'" "$ROOT_DIR/deploy/install.sh"; then
 fi
 
 echo "install GitHub token checks passed"
+
+# A successful signal is not proof that the new worker became ready.
+(
+    source <(sed '/^main "\$@"/,$d' "$ROOT_DIR/deploy/install.sh")
+    INSTALL_DIR="$TEMP_DIR/signal-test"
+    mkdir "$INSTALL_DIR"
+    touch "$INSTALL_DIR/sub2api"
+    get_current_version() { echo old; }
+    get_latest_version() { :; }
+    download_and_extract() { :; }
+    chown() { :; }
+    validate_version() { echo "$1"; }
+    is_running_graceful_supervisor() { return 0; }
+    systemctl() {
+        case "$1" in
+            is-active) return 0 ;;
+            show) echo 10001 ;;
+            restart) echo RESTART ;;
+            *) exit 2 ;;
+        esac
+    }
+    kill() { [[ "$*" == '-USR2 10001' && "$deliver" == yes ]]; }
+    print_success() { echo "SUCCESS: $*"; }
+    for LANG_CHOICE in en zh; do
+        for action in upgrade install_version; do
+            deliver=yes
+            report=$("$action" v1.0.0-ru.1)
+            [[ "$report" == *'MainPID=10001'* && "$report" != *SUCCESS:* && "$report" != *RESTART* ]] || {
+                echo "reload must not report activation before READY: $report" >&2
+                exit 1
+            }
+            [[ "$report" == *"$(msg 'reload_requested')"* ]]
+            deliver=no
+            report=$("$action" v1.0.0-ru.1)
+            [[ "$report" == *RESTART* && "$report" != *'MainPID=10001'* ]]
+        done
+    done
+)
+echo "installer asynchronous reload checks passed"

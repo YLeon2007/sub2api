@@ -566,7 +566,8 @@ func expectedChecksumForFile(checksumData []byte, fileName string) (string, erro
 }
 
 func syncPath(path string) error {
-	file, err := os.Open(path)
+	// Windows FlushFileBuffers requires write access to the staged file.
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return err
 	}
@@ -619,8 +620,8 @@ func replaceExecutableWithBackup(executable, staged string, rename func(string, 
 	if err := copyExecutableDurably(executable, backup, info.Mode(), rename); err != nil {
 		return fmt.Errorf("create durable backup: %w", err)
 	}
-	// This is the only operation that changes the live executable path. On
-	// supported platforms it atomically replaces an existing regular file.
+	// Unix replaces in one rename. On Windows a mapped image may require
+	// moving the running file aside; the durable backup already exists.
 	if err := rename(staged, executable); err != nil {
 		return fmt.Errorf("atomic executable replacement: %w", err)
 	}
