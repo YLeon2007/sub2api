@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { ruOverrides } from '../locales/ru'
+
+describe('Russian interface for Sub2API 0.2.31', () => {
+  const admin = ruOverrides.admin
+  const account = admin.accounts.openai
+  const risk = admin.riskControl
+
+  it('requires explicit account opt-in for API key relay, unlike direct OAuth', () => {
+    expect(account.codexVideoReadBridgeDesc).toContain('При прямом подключении к OpenAI через OAuth')
+    expect(account.codexVideoReadBridgeApiKeyDesc).toBe(
+      'Передавать файлы через /v1/files и запросы video_read через /v1/responses без потоковой передачи. Используйте только для аккаунтов OpenAI с API-ключом, если провайдер работает через OAuth или его шлюз поддерживает video_read. По умолчанию функция выключена. Настройки канала и сервера не включают её автоматически.'
+    )
+    expect(account.codexVideoReadBridgeApiKeyEnabledDesc).toBe(
+      'Разрешить этому аккаунту с API-ключом передавать файлы через /v1/files и запросы video_read через /v1/responses. Сначала убедитесь, что провайдер поддерживает video_read. Функция станет доступна и для группы аккаунта, даже если на сервере она по умолчанию выключена.'
+    )
+    expect(account.codexVideoReadBridgeApiKeyDisabledDesc).toBe(
+      'По умолчанию выключено. Шлюз не направляет запросы video_read на этот аккаунт с API-ключом.'
+    )
+    expect(admin.channels.form.codexVideoReadBridgeHint).toBe(
+      'В группах OpenAI сервер временно хранит загруженные через /v1/files файлы MP4 в памяти и извлекает кадры с помощью video_read для непотоковых запросов к /v1/responses. По умолчанию это правило действует для прямого подключения к OpenAI через OAuth. Для аккаунта с API-ключом включите функцию в самом аккаунте. Настройка аккаунта имеет приоритет. Выберите «По настройкам сервера», чтобы не задавать отдельное правило для канала.'
+    )
+  })
+
+  it('distinguishes provider refusals, automatic user bans and local session blocks', () => {
+    expect(risk.action.claudeSafeguard).toBe('Блокировка Claude Safeguard')
+    expect(risk.action.openaiSafety).toBe('Отказ провайдера по соображениям безопасности')
+    expect(risk.inputDetailUpstreamError).toBe('Подробности отказа провайдера')
+    expect(risk.cyberPolicyExcludeBan).toBe('Не учитывать cyber_policy и Claude Safeguard при автоблокировке')
+    expect(risk.cyberPolicyExcludeBanHint).toBe(
+      'Если включить эту настройку, срабатывания cyber_policy и Claude Safeguard у провайдера не запустят проверку для автоблокировки пользователя. При подсчёте нарушений за выбранный период система пропустит и прошлые срабатывания этих правил. Записи в журнале и уведомления по почте сохранятся.'
+    )
+    expect(admin.settings.features.riskControl.cyberSessionBlockHint).toBe(
+      'Если провайдер отклонит запрос по правилам cyber_policy или Claude Safeguard, шлюз на заданный срок (TTL) заблокирует эту сессию и перестанет пересылать её запросы провайдеру. Другие сессии с тем же ключом продолжат работать.'
+    )
+  })
+})

@@ -11,7 +11,11 @@ vi.mock('@/api/admin', () => ({
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess })
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-i18n')>()
+  const { ref } = await import('vue')
+  return { ...actual, useI18n: () => ({ locale: ref('en'), t: (key: string) => key }) }
+})
 enableAutoUnmount(afterEach)
 beforeEach(() => vi.resetAllMocks())
 

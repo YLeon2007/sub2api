@@ -68,7 +68,8 @@ vi.mock('@/stores/auth', () => ({
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return { ...actual, useI18n: () => ({ t: (key: string) => key }) }
+  const { ref } = await import('vue')
+  return { ...actual, useI18n: () => ({ locale: ref('en'), t: (key: string) => key }) }
 })
 
 const DataTableStub = defineComponent({
