@@ -33,9 +33,15 @@
           <span class="font-medium">{{ fromItem }}</span>
           {{ t('pagination.to') }}
           <span class="font-medium">{{ toItem }}</span>
-          {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
-          <span class="font-medium">{{ total }}</span>
-          {{ t('pagination.results') }}
+          <template v-if="isRussian">
+            · {{ t('pagination.results') }}: {{ totalIsLowerBound ? t('pagination.ofAtLeast') : '' }}
+            <span class="font-medium">{{ total }}</span>
+          </template>
+          <template v-else>
+            {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
+            <span class="font-medium">{{ total }}</span>
+            {{ t('pagination.results') }}
+          </template>
         </p>
 
         <!-- Page size selector -->
@@ -72,7 +78,7 @@
       <!-- Desktop pagination buttons -->
       <nav
         class="relative z-0 inline-flex -space-x-px rounded-md shadow-sm"
-        aria-label="Pagination"
+        :aria-label="t('pagination.navigation')"
       >
         <!-- Previous button -->
         <button
@@ -127,7 +133,8 @@ import Select from './Select.vue'
 import { getConfiguredTablePageSizeOptions, normalizeTablePageSize } from '@/utils/tablePreferences'
 import { setPersistedPageSize } from '@/composables/usePersistedPageSize'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isRussian = computed(() => /^ru(?:[-_]|$)/i.test(locale.value))
 
 interface Props {
   total: number
