@@ -274,7 +274,8 @@ func (h *ProxyHandler) Test(c *gin.Context) {
 		return
 	}
 
-	result, err := h.adminService.TestProxy(c.Request.Context(), proxyID)
+	ctx := service.WithProxyProbeLanguage(c.Request.Context(), c.GetHeader("Accept-Language"))
+	result, err := h.adminService.TestProxy(ctx, proxyID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -292,7 +293,8 @@ func (h *ProxyHandler) CheckQuality(c *gin.Context) {
 		return
 	}
 
-	result, err := h.adminService.CheckProxyQuality(c.Request.Context(), proxyID)
+	ctx := service.WithProxyProbeLanguage(c.Request.Context(), c.GetHeader("Accept-Language"))
+	result, err := h.adminService.CheckProxyQuality(ctx, proxyID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

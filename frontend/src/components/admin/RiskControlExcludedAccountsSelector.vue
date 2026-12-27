@@ -34,11 +34,8 @@
           autocomplete="off"
           class="input w-full pl-9"
           :disabled="scopeEmpty"
-          :placeholder="
-            scopeEmpty
-              ? t('admin.riskControl.excludedAccounts.selectGroupFirst')
-              : t('admin.riskControl.excludedAccounts.searchPlaceholder')
-          "
+          :aria-label="searchLabel"
+          :placeholder="searchLabel"
           @input="scheduleSearch"
           @focus="handleFocus"
         />
@@ -151,6 +148,7 @@
             :data-test="`excluded-account-remove-${account.id}`"
             class="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-dark-600 dark:hover:text-white"
             :title="t('common.delete')"
+            :aria-label="`${t('common.remove')}: #${account.id} ${account.name}`"
             @click="removeAccount(account.id)"
           >
             <Icon name="x" size="xs" />
@@ -180,7 +178,7 @@ const emit = defineEmits<{
   (event: 'update:modelValue', value: ContentModerationExcludedAccount[]): void
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const containerRef = ref<HTMLElement | null>(null)
 const searchQuery = ref('')
@@ -191,6 +189,11 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null
 let searchRequestId = 0
 
 const scopeEmpty = computed(() => !props.allGroups && props.groupIds.length === 0)
+const searchLabel = computed(() =>
+  scopeEmpty.value
+    ? t('admin.riskControl.excludedAccounts.selectGroupFirst')
+    : t('admin.riskControl.excludedAccounts.searchPlaceholder')
+)
 
 const selectedIdSet = computed(() => new Set(props.modelValue.map((item) => item.id)))
 
@@ -236,16 +239,23 @@ function handleOutsideClick(event: MouseEvent) {
 }
 
 function formatAccountType(type: string): string {
+  const isRussian = locale.value.toLowerCase().split(/[-_]/)[0] === 'ru'
   switch (type.toLowerCase()) {
     case 'oauth':
-      return 'OAuth'
+      return t('admin.accounts.oauthType')
     case 'apikey':
     case 'api_key':
-      return 'API Key'
+      return t('admin.accounts.apiKey')
     case 'setup-token':
-      return 'Setup Token'
+      return t('admin.accounts.setupToken')
+    case 'upstream':
+      return isRussian ? t('admin.accounts.types.upstream') : type
+    case 'bedrock':
+      return isRussian ? t('admin.accounts.bedrockLabel') : type
+    case 'service_account':
+      return isRussian ? t('admin.accounts.vertexDesc') : type
     default:
-      return type
+      return isRussian ? t('common.unknown') : type
   }
 }
 
@@ -258,7 +268,12 @@ function handleFocus() {
 }
 
 function scheduleSearch() {
-  if (searchTimer) clearTimeout(searchTimer)
+  // Obsolete responses must not replace the next query's loading state during debounce.
+  searchRequestId += 1
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+    searchTimer = null
+  }
   if (scopeEmpty.value) {
     searchResults.value = []
     searching.value = false
@@ -268,6 +283,7 @@ function scheduleSearch() {
   showDropdown.value = true
   searching.value = true
   searchTimer = setTimeout(() => {
+    searchTimer = null
     void runSearch()
   }, 250)
 }
@@ -294,7 +310,7 @@ async function runSearch() {
     if (requestId === searchRequestId) {
       searchResults.value = []
       appStore.showError(
-        extractApiErrorMessage(error, t('admin.riskControl.excludedAccounts.searchFailed'))
+        extractApiErrorMessage(error, t('admin.riskControl.excludedAccounts.searchFailed'), undefined, locale.value)
       )
     }
   } finally {
