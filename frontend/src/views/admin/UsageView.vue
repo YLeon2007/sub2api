@@ -655,7 +655,7 @@ const exportToExcel = async () => {
       )
       appStore.showSuccess(t('usage.exportSuccess'))
     }
-  } catch (error) { console.error('Failed to export:', error); appStore.showError('Export Failed') }
+  } catch (error) { console.error('Failed to export:', error); appStore.showError(t('usage.exportFailed')) }
   finally { if(exportAbortController === c) { exportAbortController = null; exporting.value = false; exportProgress.show = false } }
 }
 
